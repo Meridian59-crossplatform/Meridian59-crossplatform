@@ -1,3 +1,0 @@
-kind: Added
-body: Meridian 59's server, upstream's and unmodified, as the container image `ghcr.io/meridian59-crossplatform/blakserv` to play on with the client.
-time: 2026-12-03T00:00:01.000000+00:00
