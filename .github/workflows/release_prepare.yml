@@ -1,0 +1,57 @@
+name: Prepare Release
+
+# Batches the unreleased changelog entries into a version and opens a release
+# pull request; merging it releases (release.yml).
+# checkov:skip=CKV_GHA_7:the version input is optional and validated
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, with or without a leading v (empty picks it from the changelog entries)
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+
+env:
+  # The runner's own Go builds tools/, without downloading another.
+  GOTOOLCHAIN: local
+  # The jobs' containers don't own the checkout, so git refuses Go's version stamp.
+  GOFLAGS: -buildvcs=false
+
+concurrency:
+  group: release-prepare
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: master
+          fetch-depth: 0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92
+      - id: release
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+        run: go -C tools run ./cmd/ci release-prepare
+      - name: Open the release pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          branch="release/$TAG"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$branch"
+          git add -A .changes CHANGELOG.md
+          git commit -m "chore(release): $TAG"
+          git push --force origin "$branch"
+          go -C tools run ./cmd/ci open-pr "$branch" "chore(release): $TAG" release ".changes/$VERSION.md"

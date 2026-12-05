@@ -1,0 +1,96 @@
+name: Build
+
+on:
+  pull_request:
+    branches:
+      - master
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - labeled
+      - unlabeled
+  push:
+    branches:
+      - master
+  # Started on a pull request's branch when the pull request was opened by a
+  # workflow (ci run-checks).
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+env:
+  # The runner's own Go builds tools/, without downloading another.
+  GOTOOLCHAIN: local
+  # The jobs' containers don't own the checkout, so git refuses Go's version stamp.
+  GOFLAGS: -buildvcs=false
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  linux:
+    # Debian 13 for GTK 4.18; the layer's tests run with Mesa's software OpenGL,
+    # on the headless host without a display and the ones for GTK under Xvfb.
+    if: >
+      (github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'skip workflows')) ||
+      github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    container: debian:trixie
+    timeout-minutes: 30
+    steps:
+      # git for checkout's history, before checkout.
+      - name: Install git
+        run: apt-get update -qq && apt-get install -y -qq git
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install packages
+        run: .github/scripts/install-linux-packages.sh
+      - name: Build
+        run: |
+          cmake --preset dev
+          cmake --build --preset dev
+      - name: Test the Win32 layer
+        env:
+          LIBGL_ALWAYS_SOFTWARE: 1
+        run: ctest --preset dev -L headless
+      - name: Test the Win32 layer on GTK
+        if: ${{ !cancelled() }}
+        env:
+          GDK_BACKEND: x11
+          LIBGL_ALWAYS_SOFTWARE: 1
+        run: xvfb-run -a -s "-screen 0 1280x1024x24" ctest --preset dev -L native
+      # On one architecture: the code it checks is the same on both.
+      - name: Run clang-tidy
+        if: ${{ !cancelled() && matrix.runner == 'ubuntu-latest' }}
+        run: go -C tools run ./cmd/ci tidy "$PWD/build/dev"
+
+  macos:
+    if: >
+      (github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'skip workflows')) ||
+      github.event_name != 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install packages
+        run: .github/scripts/install-macos-packages.sh
+      - name: Build
+        run: |
+          cmake --preset dev
+          cmake --build --preset dev
+      - name: Test the Win32 layer
+        run: ctest --preset dev
+      # The AppKit host's sources are only compiled here.
+      - name: Run clang-tidy
+        if: ${{ !cancelled() }}
+        run: go -C tools run ./cmd/ci tidy "$PWD/build/dev"

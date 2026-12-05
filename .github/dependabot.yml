@@ -1,0 +1,28 @@
+version: 2
+updates:
+  # The source releases the build pins (Wine, OpenAL Soft, libarchive, the
+  # Flatpak's sources) are bumped by hand, with their hashes.
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: master
+    schedule:
+      interval: weekly
+    # Delay proposing newly published releases to reduce exposure to
+    # supply chain attacks that are caught/yanked shortly after release.
+    cooldown:
+      default-days: 14
+    groups:
+      actions-all:
+        applies-to: version-updates
+        patterns: ["*"]
+      actions-security:
+        applies-to: security-updates
+        patterns: ["*"]
+  # The server image's bases: Debian, and Go for its entry point.
+  - package-ecosystem: docker
+    directory: /server
+    target-branch: master
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 14

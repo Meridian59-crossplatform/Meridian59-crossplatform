@@ -1,0 +1,41 @@
+name: Changelog
+
+on:
+  pull_request:
+    branches:
+      - master
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - labeled
+      - unlabeled
+
+permissions:
+  contents: read
+
+concurrency:
+  group: changelog-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changelog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: >
+      !contains(github.event.pull_request.labels.*.name, 'skip workflows') &&
+      !contains(github.event.pull_request.labels.*.name, 'no changelog') &&
+      !contains(github.event.pull_request.labels.*.name, 'release') &&
+      !contains(github.event.pull_request.labels.*.name, 'trunk') &&
+      !contains(github.event.pull_request.labels.*.name, 'upstream') &&
+      github.actor != 'dependabot[bot]'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92
+      - name: Require a changie fragment
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: task changelog:verify

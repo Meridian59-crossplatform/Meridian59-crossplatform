@@ -1,0 +1,135 @@
+name: Server
+
+# The server image (server/Dockerfile), for x86_64 and arm64: built and started
+# once on every pull request that touches it, and kept as the run's artifacts
+# to try out (docker load).  A release calls it with its tag and publishes the
+# image to GitHub's container registry instead.
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref to build
+        required: true
+        type: string
+      version:
+        description: Version to tag the image with, without a leading v
+        required: true
+        type: string
+  pull_request:
+    branches:
+      - master
+    paths:
+      - server/**
+      - .github/workflows/server.yml
+      - tools/**
+  # Started on a pull request's branch when the pull request was opened by a
+  # workflow (ci run-checks).
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+env:
+  REF: ${{ inputs.ref || github.sha }}
+  IMAGE: ghcr.io/meridian59-crossplatform/blakserv
+  # The runner's own Go builds tools/, without downloading another.
+  GOTOOLCHAIN: local
+  # The jobs' containers don't own the checkout, so git refuses Go's version stamp.
+  GOFLAGS: -buildvcs=false
+
+jobs:
+  image:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.REF }}
+          persist-credentials: false
+      # A builder that can push an image by its digest; the default one can't.
+      - name: Set up the builder
+        run: docker buildx create --use
+      - name: Build
+        run: docker buildx build --load --tag blakserv:test server
+      - name: Start the server
+        run: go -C tools run ./cmd/ci server-test blakserv:test
+      # Outside a release, the image to download from the run and docker load.
+      - name: Save the image
+        if: inputs.version == ''
+        run: |
+          docker tag blakserv:test blakserv:dev
+          docker save blakserv:dev | gzip > "blakserv-${{ matrix.arch }}.tar.gz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: inputs.version == ''
+        with:
+          name: server-${{ matrix.arch }}
+          path: blakserv-*.tar.gz
+          if-no-files-found: error
+      # One image per architecture, pushed without a tag; the manifest job
+      # joins them under the release's tags.
+      - name: Push
+        if: inputs.version != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx build \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
+            --output "type=image,name=$IMAGE,push-by-digest=true,name-canonical=true,push=true" \
+            --metadata-file metadata.json server
+          mkdir digests
+          jq -r '."containerimage.digest"' metadata.json > "digests/${{ matrix.arch }}"
+          cat "digests/${{ matrix.arch }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: inputs.version != ''
+        with:
+          name: server-digest-${{ matrix.arch }}
+          path: digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  manifest:
+    if: inputs.version != ''
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          path: digests
+          pattern: server-digest-*
+          merge-multiple: true
+      - name: Tag the image
+        id: tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" \
+            "$IMAGE@$(cat digests/amd64)" "$IMAGE@$(cat digests/arm64)"
+          digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.tag.outputs.digest }}
+          push-to-registry: true

@@ -1,0 +1,78 @@
+# This file controls the behavior of Trunk: https://docs.trunk.io/cli
+# To learn more about the format of this file, see https://docs.trunk.io/reference/trunk-yaml
+version: 0.1
+cli:
+  version: 1.29.0
+plugins:
+  sources:
+    - id: trunk
+      ref: v1.11.0
+      uri: https://github.com/trunk-io/plugins
+runtimes:
+  enabled:
+    - go@1.26.4
+    - node@22.16.0
+    - python@3.14.4
+lint:
+  # .m and .mm are Objective-C, for clang-format.
+  files:
+    - name: objective-c
+      extensions:
+        - m
+        - mm
+  definitions:
+    # tools/ and server/ are modules of their own, and trunk runs golangci-lint
+    # from the module's folder, which it reaches through a symlink in its
+    # sandbox: golangci-lint looks for its config from the real folder upwards
+    # and never sees the one trunk links at the sandbox's root. With a config
+    # named, paths are relative to the config's folder unless they are absolute.
+    - name: golangci-lint2
+      commands:
+        - name: lint
+          run:
+            golangci-lint run --config ${workspace}/.trunk/configs/.golangci.yaml --path-mode abs
+            --output.sarif.path ${tmpfile} --timeout 10m --concurrency 1 --allow-parallel-runners
+            --issues-exit-code 0 ${target}
+    - name: clang-format
+      files:
+        - objective-c
+        - c
+        - c++
+      # trunk formats a copy of each file next to these: without the ignore
+      # files clang-format would format what they list.
+      direct_configs:
+        - .clang-format
+        - .clang-format-ignore
+  enabled:
+    - actionlint@1.7.12
+    - checkov@3.4.11
+    - clang-format@20.1.0
+    - git-diff-check
+    - gofmt@1.20.4
+    - golangci-lint2@2.15.0
+    - markdownlint@0.50.1
+    - osv-scanner@2.7.1
+    - prettier@3.10.1
+    - shellcheck@0.11.0
+    - trivy@0.76.2
+    - trufflehog@3.100.1
+    - yamllint@1.38.0
+  # Upstream's files keep upstream's style; Wine's are Wine's.
+  ignore:
+    - linters: [ALL]
+      paths:
+        - clientd3d/**
+        - module/**
+        - include/**
+        - external/**
+        - util/**
+        - blakston.pal
+        - LICENSE
+        - CHANGELOG.md
+        - .changes/*.md
+actions:
+  enabled:
+    - trunk-announce
+    - trunk-check-pre-push
+    - trunk-fmt-pre-commit
+    - trunk-upgrade-available

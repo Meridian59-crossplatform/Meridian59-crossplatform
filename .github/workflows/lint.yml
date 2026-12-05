@@ -1,0 +1,66 @@
+name: Lint
+
+on:
+  pull_request:
+    branches:
+      - master
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - labeled
+      - unlabeled
+  push:
+    branches:
+      - master
+  # Started on a pull request's branch when the pull request was opened by a
+  # workflow (ci run-checks).
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+env:
+  # The runner's own Go builds tools/, without downloading another.
+  GOTOOLCHAIN: local
+  # The jobs' containers don't own the checkout, so git refuses Go's version stamp.
+  GOFLAGS: -buildvcs=false
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Upstream's commits, which the weekly merge brings in, follow its own style.
+  commitlint:
+    if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'upstream')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: wagoid/commitlint-github-action@b948419dd99f3fd78a6548d48f94e3df7f6bf3ed
+  trunk:
+    if: >
+      (github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'skip workflows')) ||
+      github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      checks: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the Win32 layer's layering
+        run: go -C tools run ./cmd/ci check-layers
+      - name: Test the tools and the server image's entry point
+        run: |
+          go -C tools vet ./...
+          go -C tools test ./...
+          go -C server vet ./...
+          go -C server test ./...
+      - uses: trunk-io/trunk-action@e1234e67a86010d61ddac8d8ebf4b783e2ffd2fa

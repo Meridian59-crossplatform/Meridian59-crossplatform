@@ -1,0 +1,85 @@
+name: Upstream Sync
+
+# Every Monday: Meridian59/Meridian59's master, in a pull request to review and
+# merge by hand, with the changelog batched for the next version; the merge
+# releases (release.yml). A conflict in a file the
+# client builds from opens an issue instead.
+on:
+  schedule:
+    - cron: 0 8 * * 1
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+env:
+  # The runner's own Go builds tools/, without downloading another.
+  GOTOOLCHAIN: local
+  # The jobs' containers don't own the checkout, so git refuses Go's version stamp.
+  GOFLAGS: -buildvcs=false
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: master
+          fetch-depth: 0
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92
+      - name: Merge upstream
+        id: merge
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Built, as go run doesn't pass on the exit status, and logged outside
+          # the checkout, which the merge cleans of untracked files.
+          go -C tools build -o "$RUNNER_TEMP/ci" ./cmd/ci
+          set +e
+          "$RUNNER_TEMP/ci" upstream-sync > "$RUNNER_TEMP/merge.log"
+          status=$?
+          set -e
+          cat "$RUNNER_TEMP/merge.log"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          [ "$status" -le 3 ]
+      # Merging the pull request releases: the changelog is batched in it.
+      - name: Batch the changelog
+        id: release
+        if: steps.merge.outputs.status == '0'
+        run: |
+          go -C tools run ./cmd/ci release-prepare
+          git add -A .changes CHANGELOG.md
+          git commit -m "chore(release): $(changie latest)"
+      - name: Open the pull request
+        if: steps.merge.outputs.status == '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          git push --force origin sync/upstream
+          title="chore(upstream): merge Meridian59/Meridian59 for $TAG"
+          go -C tools run ./cmd/ci open-pr sync/upstream "$title" upstream ".changes/$VERSION.md"
+      - name: Report a conflict
+        if: steps.merge.outputs.status == '3'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo "This week's merge of Meridian59/Meridian59 conflicts in files the client builds from:"
+            echo
+            sed 's/^/- `/; s/$/`/' "$RUNNER_TEMP/merge.log"
+            echo
+            echo "Merge \`master\` of https://github.com/Meridian59/Meridian59 into a branch by hand, resolve these, run \`changie batch auto\` and \`changie merge\`, and open a pull request labelled \`upstream\`."
+          } > issue.md
+          gh issue create --title "Upstream merge conflicts" --body-file issue.md
