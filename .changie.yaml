@@ -1,0 +1,40 @@
+changesDir: .changes
+unreleasedDir: unreleased
+headerPath: header.tpl.md
+changelogPath: CHANGELOG.md
+versionExt: md
+versionFormat: '## [{{.Version}}](https://github.com/Meridian59-crossplatform/Meridian59-crossplatform/releases/tag/v{{.Version}}) - {{.Time.Format "2006-01-02"}}'
+kindFormat: "### {{.Kind}}"
+changeFormat: "- {{.Body}}"
+# Entries are named for what they're about (added-server-image.yaml), not when
+# they were written.
+fragmentFileFormat: "{{.Kind | lower}}-{{.Custom.Slug | lower}}"
+custom:
+  - key: Slug
+    label: A few words for the entry's file name, lowercase with hyphens
+    type: string
+    minLength: 3
+# Pre-1.0: what would be major is minor.  Upstream is what the weekly sync
+# brings from Meridian59/Meridian59.
+kinds:
+  - label: Added
+    auto: minor
+  - label: Changed
+    auto: minor
+  - label: Deprecated
+    auto: minor
+  - label: Removed
+    auto: minor
+  - label: Fixed
+    auto: patch
+  - label: Security
+    auto: patch
+  - label: Upstream
+    auto: patch
+newlines:
+  afterChangelogHeader: 0
+  beforeChangelogVersion: 1
+  beforeKind: 1
+  afterKind: 1
+  endOfVersion: 1
+envPrefix: CHANGIE_
