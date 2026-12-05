@@ -1,0 +1,29 @@
+# Meridian 59's server for the client to play against, on this machine only.
+#
+#   docker compose -f server/compose.yaml up -d
+#
+# pulls the image of the latest release; --build builds it from
+# server/Dockerfile instead, for the upstream commit this checkout is at.
+name: meridian59
+
+services:
+  blakserv:
+    image: ${M59_SERVER_IMAGE:-ghcr.io/meridian59-crossplatform/blakserv:latest}
+    build:
+      context: .
+    environment:
+      # The account a new game starts with.
+      M59_ACCOUNT: ${M59_ACCOUNT-meridian}
+      M59_PASSWORD: ${M59_PASSWORD-meridian}
+      M59_LOGINS_PER_ADDRESS: ${M59_LOGINS_PER_ADDRESS-}
+    ports:
+      # The game.  M59_BIND=0.0.0.0 lets other machines on the network in.
+      - ${M59_BIND:-127.0.0.1}:${M59_PORT:-5959}:5959
+      # Maintenance: commands without a password, so the local machine only.
+      - 127.0.0.1:${M59_MAINTENANCE_PORT:-9998}:9998
+    volumes:
+      - savegame:/m59/savegame
+    restart: unless-stopped
+
+volumes:
+  savegame: {}
