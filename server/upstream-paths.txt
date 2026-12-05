@@ -1,0 +1,12 @@
+# Upstream paths the server image builds from, as git pathspecs. A change in
+# any of them makes the upstream sync move the image to the new commit, even
+# when the client's own paths (.github/upstream-paths.txt) didn't change.
+blakserv/
+blakcomp/
+kod/
+include/
+external/fmtlib/
+resource/rooms/
+run/server/
+common.mak.linux
+rules.mak.linux
