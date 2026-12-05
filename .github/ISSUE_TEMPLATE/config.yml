@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Contributing guidelines
+    url: https://github.com/Meridian59-crossplatform/Meridian59-crossplatform/blob/master/CONTRIBUTING.md
+    about: Don't forget to check our contributing guidelines out!
+  - name: Report a vulnerability
+    url: https://github.com/Meridian59-crossplatform/Meridian59-crossplatform/security/advisories/new
+    about: Privately, through a security advisory, never in a public issue.
