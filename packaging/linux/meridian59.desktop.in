@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Meridian 59
+Comment=Unofficial Linux client for Meridian 59
+Exec=meridian59
+Icon=@APP_ID@
+Terminal=false
+Categories=Game;RolePlaying;
+StartupWMClass=@APP_ID@

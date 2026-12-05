@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>@APP_ID@</id>
+  <name>Meridian 59</name>
+  <summary>Unofficial Linux client for Meridian 59</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0-only</project_license>
+  <description>
+    <p>
+      Meridian 59's open-source client, built for Linux. It's an unofficial, experimental fork, not affiliated with or
+      endorsed by Meridian59.com. Third-party clients are forbidden on the official Meridian59.com servers. The game's
+      resources aren't included.
+    </p>
+  </description>
+  <launchable type="desktop-id">@APP_ID@.desktop</launchable>
+  <url type="homepage">https://github.com/Meridian59-crossplatform/Meridian59-crossplatform</url>
+  <content_rating type="oars-1.1"/>
+</component>
