@@ -1,0 +1,17 @@
+# Upstream paths this fork keeps, as git pathspecs. Everything else from
+# Meridian59/Meridian59 is removed, here and by the upstream sync.
+LICENSE
+blakston.pal
+.clang-format
+.clang-format-ignore
+clientd3d/
+module/
+include/
+external/libpng/
+external/stb/
+external/zlib/
+util/crc.c
+util/md5.c
+util/memmap.c
+util/memmap.h
+util/rscload.c
