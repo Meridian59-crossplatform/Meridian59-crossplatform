@@ -1,0 +1,89 @@
+# clang-format 20 for this fork's own code: win32/ and app/.  Upstream's
+# directories keep upstream's style and the root .clang-format, and aren't
+# formatted here (docs/development.md).
+#
+# clang-format reads the nearest .clang-format above a file and can't include
+# another one, and win32/ and app/ only share the root, which is upstream's.
+# So this file is the one copy and app/.clang-format is a symlink to it; git
+# keeps the link, and clang-format and trunk both follow it.
+#
+# The options describe the style the code was written in by hand, chosen so
+# that formatting changes as little of it as possible.  No Language key: the
+# same options format C, C++ and Objective-C++.
+
+BasedOnStyle: LLVM
+
+# 3 spaces, no tabs, 120 columns.
+IndentWidth: 3
+TabWidth: 3
+UseTab: Never
+ColumnLimit: 120
+ContinuationIndentWidth: 3
+ConstructorInitializerIndentWidth: 3
+BracedInitializerIndentWidth: 3
+ObjCBlockIndentWidth: 3
+AccessModifierOffset: -3
+
+# Allman braces, except namespaces, extern "C", enums and lambdas.
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterCaseLabel: true
+  AfterClass: true
+  AfterControlStatement: Always
+  AfterEnum: false
+  AfterExternBlock: false
+  AfterFunction: true
+  AfterNamespace: false
+  AfterObjCDeclaration: true
+  AfterStruct: true
+  AfterUnion: true
+  BeforeCatch: true
+  BeforeElse: true
+  BeforeLambdaBody: false
+  BeforeWhile: false
+  SplitEmptyFunction: true
+  SplitEmptyRecord: false
+  SplitEmptyNamespace: false
+
+# namespace w32 { ... }  // namespace w32, nothing indented inside.
+NamespaceIndentation: None
+FixNamespaceComments: true
+SpacesBeforeTrailingComments: 2
+
+# (HWND) x, Type *name.
+SpaceAfterCStyleCast: true
+PointerAlignment: Right
+
+# What may stay on one line: accessors in a class, lambdas, and a case with
+# its statement, which lines up with its neighbours as the tables of them do.
+AllowShortFunctionsOnASingleLine: InlineOnly
+AllowShortLambdasOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: true
+AlignConsecutiveShortCaseStatements:
+  Enabled: true
+
+# Includes, using-declarations and comments stay as written: the order of the
+# includes matters (Windows' headers and NOMINMAX first), and comments are
+# wrapped and aligned by hand.
+SortIncludes: Never
+SortUsingDeclarations: Never
+ReflowComments: Never
+AlignTrailingComments:
+  Kind: Leave
+
+# String literals aren't split, and adjacent ones aren't forced apart
+# ("S\xFC" "den" ends a hex escape).
+BreakStringLiterals: false
+BreakAdjacentStringLiterals: false
+AlwaysBreakBeforeMultilineStrings: true
+
+AlignEscapedNewlines: DontAlign
+BreakTemplateDeclarations: Leave
+EmptyLineBeforeAccessModifier: Leave
+LambdaBodyIndentation: OuterScope
+ObjCBreakBeforeNestedBlockParam: false
+PenaltyBreakAssignment: 1000
+MaxEmptyLinesToKeep: 1
+KeepEmptyLines:
+  AtEndOfFile: false
