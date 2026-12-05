@@ -1,0 +1,142 @@
+version: "3"
+
+tasks:
+  default:
+    cmds:
+      - task --list
+    silent: true
+
+  build:
+    desc: Build the client and the layer's tests (Debug, build/dev)
+    cmds:
+      - cmake --preset dev
+      - cmake --build --preset dev
+
+  test:
+    desc: Run the layer's tests (the ones that need a display under Xvfb, on Linux when there is none)
+    deps: [build]
+    cmds:
+      - ctest --preset dev -L headless
+      - |
+        if [ "$(uname)" = Linux ] && [ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+          GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1280x1024x24" ctest --preset dev -L native
+        else
+          ctest --preset dev -L native
+        fi
+
+  run:
+    desc: Run the client from the Debug build ({{.CLI_ARGS}} are its arguments)
+    deps: [build]
+    cmds:
+      - build/dev/run/meridian {{.CLI_ARGS}}
+
+  server:up:
+    desc: Start the local server, built from server/Dockerfile (game on 127.0.0.1:5959)
+    cmds:
+      - docker compose -f server/compose.yaml up -d --build --wait
+    env: &server_env
+      M59_SERVER_IMAGE: meridian59-blakserv:dev
+
+  server:down:
+    desc: Stop the local server, keeping its saved game
+    cmds:
+      - docker compose -f server/compose.yaml down
+    env: *server_env
+
+  server:reset:
+    desc: Stop the local server and delete its saved game
+    cmds:
+      - docker compose -f server/compose.yaml down --volumes
+    env: *server_env
+
+  server:logs:
+    desc: Follow the local server's logs
+    cmds:
+      - docker compose -f server/compose.yaml logs --follow --tail 100
+    env: *server_env
+
+  server:admin:
+    desc: Send the local server maintenance commands, e.g. task server:admin -- who "show status"
+    cmds:
+      - docker compose -f server/compose.yaml exec blakserv /m59/m59server admin {{.CLI_ARGS}}
+    env: *server_env
+
+  server:folder:
+    desc: Make .dev/home, a game folder for the local server (RESOURCES names the game's resources)
+    deps: [server:up]
+    cmds:
+      - go -C tools run ./cmd/game-folder .dev/home meridian59-blakserv:dev {{.RESOURCES}}
+
+  run:local:
+    desc: Run the Debug build on the local server, logged in with its first account
+    deps: [build, server:folder]
+    cmds:
+      - build/dev/run/meridian /U:{{.ACCOUNT}} /W:{{.PASSWORD}} {{.CLI_ARGS}}
+    env:
+      MERIDIAN59_HOME: "{{.ROOT_DIR}}/.dev/home"
+    vars: &account
+      ACCOUNT: '{{.M59_ACCOUNT | default "meridian"}}'
+      PASSWORD: '{{.M59_PASSWORD | default "meridian"}}'
+
+  debug:local:
+    desc: The same under a debugger (gdb on Linux, lldb on macOS)
+    deps: [build, server:folder]
+    cmds:
+      - |
+        if [ "$(uname)" = Darwin ]; then
+          lldb -- build/dev/run/meridian /U:{{.ACCOUNT}} /W:{{.PASSWORD}} {{.CLI_ARGS}}
+        else
+          gdb --args build/dev/run/meridian /U:{{.ACCOUNT}} /W:{{.PASSWORD}} {{.CLI_ARGS}}
+        fi
+    env:
+      MERIDIAN59_HOME: "{{.ROOT_DIR}}/.dev/home"
+    vars: *account
+    interactive: true
+
+  package:linux:
+    desc: Build the Linux tarball into dist/ (expects VERSION)
+    cmds:
+      - cmake --preset release
+      - cmake --build --preset release
+      - go -C tools run ./cmd/package-linux "$PWD/build/release" "$VERSION" "$PWD/dist"
+
+  package:macos:
+    desc: Build the universal macOS disk image into dist/ (expects VERSION)
+    cmds:
+      - cmake --preset release-universal
+      - cmake --build --preset release-universal
+      - go -C tools run ./cmd/package-macos "$PWD/build/release-universal" "$VERSION" "$PWD/dist"
+
+  lint:
+    desc: Check the Win32 layer's layering, then run the linters via trunk
+    cmds:
+      - go -C tools run ./cmd/ci check-layers
+      - trunk check {{.CLI_ARGS}}
+
+  tidy:
+    desc: Run clang-tidy on win32/ and app/ as the Debug build compiles them ({{.CLI_ARGS}} e.g. -j 4)
+    deps: [build]
+    cmds:
+      - go -C tools run ./cmd/ci tidy {{.CLI_ARGS}} "$PWD/build/dev"
+
+  fmt:
+    desc: Format via trunk
+    cmds:
+      - trunk fmt {{.CLI_ARGS}}
+
+  changelog:new:
+    desc: Add a changelog fragment
+    cmds:
+      - changie new
+
+  changelog:verify:
+    desc: Verify a changie fragment was added on this branch (expects BASE_REF)
+    cmds:
+      - |
+        git fetch --no-tags --depth=1 origin "$BASE_REF"
+        if git diff --name-only --diff-filter=A "origin/$BASE_REF...HEAD" -- '.changes/unreleased/*.yaml' | grep -q .; then
+          echo "Changelog entry found."
+        else
+          echo "::error::No changelog entry found. Run 'task changelog:new' to add one, or apply the 'no changelog' label."
+          exit 1
+        fi

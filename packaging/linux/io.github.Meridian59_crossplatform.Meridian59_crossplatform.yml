@@ -1,0 +1,61 @@
+# The Flatpak: the client on GNOME's runtime, which brings a GTK 4 new enough
+# for the layer to any distribution.  The build is offline: Wine's source and
+# the libraries the runtime lacks are sources here.
+id: io.github.Meridian59_crossplatform.Meridian59_crossplatform
+runtime: org.gnome.Platform
+runtime-version: "51"
+sdk: org.gnome.Sdk
+# Go, which builds the build's own tools (tools/).
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.golang
+command: meridian59
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --socket=pulseaudio
+  - --device=dri
+  # The game folder; nothing else of the user's files.
+  - --filesystem=~/.meridian59:create
+modules:
+  - name: openal-soft
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      - -DALSOFT_UTILS=OFF
+      - -DALSOFT_EXAMPLES=OFF
+      - -DALSOFT_TESTS=OFF
+    sources:
+      - type: archive
+        url: https://openal-soft.org/openal-releases/openal-soft-1.24.3.tar.bz2
+        sha256: cb5e6197a1c0da0edcf2a81024953cc8fa8545c3b9474e48c852af709d587892
+
+  - name: liberation-fonts
+    buildsystem: simple
+    build-commands:
+      - install -Dm644 -t /app/share/fonts/liberation *.ttf
+    sources:
+      - type: archive
+        url: https://github.com/liberationfonts/liberation-fonts/files/7261482/liberation-fonts-ttf-2.1.5.tar.gz
+        sha256: 7191c669bf38899f73a2094ed00f7b800553364f90e2637010a69c0e268f25d0
+
+  - name: meridian59
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/golang/bin
+    build-commands:
+      - cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_WINE=$PWD/wine
+        -DM59_APP_ID=$FLATPAK_ID
+      - cmake --build build
+      - packaging/linux/install.sh build /app $FLATPAK_ID
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - build
+          - .tmp
+      - type: archive
+        url: https://dl.winehq.org/wine/source/10.0/wine-10.0.tar.xz
+        sha256: c5e0b3f5f7efafb30e9cd4d9c624b85c583171d33549d933cd3402f341ac3601
+        dest: wine
