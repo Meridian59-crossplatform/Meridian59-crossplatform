@@ -112,8 +112,34 @@ m59_resolve_sources(client_sources "${client_objs}"
   SKIP trig pal maketrig makepal)
 m59_windows_sources_are_cxx(${client_sources} "${GEN}/trig.c" "${GEN}/pal.c")
 
-add_executable(meridian ${client_sources} "${GEN}/trig.c" "${GEN}/trig.h" "${GEN}/pal.c")
+# app/: the client's start on Linux and macOS (its game folder).
+add_executable(meridian ${client_sources} "${GEN}/trig.c" "${GEN}/trig.h" "${GEN}/pal.c"
+  "${PROJECT_SOURCE_DIR}/app/start.cpp" "${PROJECT_SOURCE_DIR}/app/about.cpp"
+  "${PROJECT_SOURCE_DIR}/app/splash.cpp" "${GEN}/badge.h")
 target_include_directories(meridian PRIVATE "${GEN}")
+# The app icon's badge, which app/splash.cpp draws over the splash screen.
+add_custom_command(OUTPUT "${GEN}/badge.h"
+  COMMAND "${CMAKE_COMMAND}" -E make_directory "${GEN}"
+  COMMAND "${M59_TOOLS_DIR}/icon" --badge "${GEN}/badge.h"
+  DEPENDS m59_tool_icon "${M59_TOOLS_DIR}/icon"
+  VERBATIM)
+# For the About window: this fork's version, the newest in the changelog (0.0.0
+# before the first), with -dev when changes wait for the next release; and the
+# upstream commit it's built on, which the weekly merge keeps in server/Dockerfile.
+file(GLOB m59_versions RELATIVE "${PROJECT_SOURCE_DIR}/.changes" CONFIGURE_DEPENDS
+  "${PROJECT_SOURCE_DIR}/.changes/[0-9]*.md")
+list(TRANSFORM m59_versions REPLACE "\\.md$" "")
+list(SORT m59_versions COMPARE NATURAL ORDER DESCENDING)
+list(APPEND m59_versions 0.0.0)
+list(GET m59_versions 0 M59_VERSION)
+file(GLOB m59_unreleased CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/.changes/unreleased/*.yaml")
+if (m59_unreleased)
+  string(APPEND M59_VERSION "-dev")
+endif()
+file(STRINGS "${PROJECT_SOURCE_DIR}/server/Dockerfile" m59_upstream REGEX "^ARG UPSTREAM_COMMIT=")
+string(REGEX REPLACE "^ARG UPSTREAM_COMMIT=(........).*" "\\1" m59_upstream "${m59_upstream}")
+set_source_files_properties("${PROJECT_SOURCE_DIR}/app/about.cpp" PROPERTIES
+  COMPILE_DEFINITIONS "M59_VERSION=\"${M59_VERSION}\";M59_UPSTREAM=\"${m59_upstream}\"")
 target_link_libraries(meridian PRIVATE m59_windows_sources m59rscload
   OpenAL::OpenAL m59_png LibArchive::LibArchive)
 # Modules call the functions client.def exports; they resolve against the executable.

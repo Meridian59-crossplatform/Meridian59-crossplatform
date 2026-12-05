@@ -1,0 +1,3 @@
+# Nothing under app/ is left unformatted.  Without this file clang-format would
+# read the root .clang-format-ignore (upstream's), which ignores everything but
+# upstream's directories.
