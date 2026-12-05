@@ -419,10 +419,15 @@ bool NeedRedraw(void)
  */
 void GraphicsAreaRedraw(HDC hdc)
 {
-	// If in GAME_INVALID, leave background color; if in game, copy drawn room
+	// If in GAME_INVALID, leave background color; if in game, copy drawn room.
+	// Direct3D draws the room itself every frame: copying the software renderer's
+	// (unused) buffer would cover the room until the next frame.
 	if (GameGetState() != GAME_INVALID)
 	{
-		RecopyRoom3D( hdc, view.x, view.y, view.cx, view.cy, FALSE );
+		if (D3DRenderIsEnabled())
+			RedrawAll();
+		else
+			RecopyRoom3D( hdc, view.x, view.y, view.cx, view.cy, FALSE );
 		RecopyRoom3D( hdc, areaMiniMap.x, areaMiniMap.y, areaMiniMap.cx, areaMiniMap.cy, TRUE );
 	}
 }

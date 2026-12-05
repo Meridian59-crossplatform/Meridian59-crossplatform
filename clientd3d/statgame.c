@@ -159,6 +159,15 @@ void GameExpose(HWND hwnd)
    
    hdc = BeginPaint(hwnd, &ps);
 
+   // The room view is Direct3D's, which repaints it: the background would show
+   // there until its next frame.
+   if (D3DRenderIsEnabled() && GameGetState() != GAME_INVALID)
+   {
+      AREA view;
+      CopyCurrentView(&view);
+      ExcludeClipRect(hdc, view.x, view.y, view.x + view.cx, view.y + view.cy);
+   }
+
    DrawWindowBackground(hdc, &ps.rcPaint, ps.rcPaint.left, ps.rcPaint.top);
    InterfaceRedraw(hdc);
 
