@@ -1,0 +1,21 @@
+// propsheet_list_test.rc:  Pages for propsheet_list_test.c, as the character maker's
+// spells and skills tabs: two sorted list boxes with scroll bars.
+#include <windows.h>
+#include <commctrl.h>
+
+101 DIALOGEX 0, 0, 316, 232
+STYLE DS_SETFONT | DS_3DLOOK | WS_CHILD
+FONT 8, "MS Sans Serif", 0, 0, 0x0
+BEGIN
+    LTEXT           "First page.",-1,13,4,250,8
+END
+
+102 DIALOGEX 0, 0, 316, 232
+STYLE DS_SETFONT | DS_3DLOOK | WS_CHILD
+FONT 8, "MS Sans Serif", 0, 0, 0x0
+BEGIN
+    LTEXT           "Available:",-1,13,19,62,8
+    LISTBOX         1001,13,31,105,161,LBS_SORT | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON      "Add >>",1003,123,31,67,14
+    LISTBOX         1002,195,31,105,161,LBS_SORT | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
+END
