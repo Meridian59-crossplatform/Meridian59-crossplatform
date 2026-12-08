@@ -7,7 +7,7 @@
 # The weekly upstream merge sets UPSTREAM_COMMIT (tools/cmd/ci upstream-sync).
 
 ARG UPSTREAM=https://github.com/Meridian59/Meridian59.git
-ARG UPSTREAM_COMMIT=fae0b0b1634c7d29c31e27f60bed25841d9a8b39
+ARG UPSTREAM_COMMIT=4722cb683cfb105c72e0157b0ede056666aee85e
 
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS build
 ARG UPSTREAM
