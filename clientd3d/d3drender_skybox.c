@@ -77,8 +77,15 @@ static const std::unordered_map<std::string, std::string> SKYBOX_ASSET_MAPPING =
 	{"2skyc.bgf", "skyc.bsf"},
 	{"1skyd.bgf", "skyd.bsf"},
 	{"2skyd.bgf", "skyd.bsf"},
+	// Software-rendered starry night sky uses hardware-rendered clear night skybox as the closest match.
+	{"night.bgf", "skyd.bsf"},
 	// Frenzy
 	{"redsky.bgf", "redsky.bsf"},
+	// Cloudy skies
+	{"3sky.bgf", "3skya.png"},
+	{"3skyb.bgf", "3skyb.png"},
+	{"3skyc.bgf", "3skyc.png"},
+	{"3skyd.bgf", "3skyd.png"},
 };
 
 /////////////////////
