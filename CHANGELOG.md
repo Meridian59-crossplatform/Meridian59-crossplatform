@@ -7,6 +7,12 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and the changelog
 with [Changie](https://github.com/miniscruff/changie). Changes listed under Upstream come from
 [Meridian59/Meridian59](https://github.com/Meridian59/Meridian59).
 
+## [0.1.4](https://github.com/Meridian59-crossplatform/Meridian59-crossplatform/releases/tag/v0.1.4) - 2026-12-28
+
+### Upstream
+
+- Meridian59/Meridian59 [7c5f33b6...ed9da564](https://github.com/Meridian59/Meridian59/compare/7c5f33b664825c3b9def90e2206e9734ab00031e...ed9da564b6c6816beb12889fc848ce0c36866daa), 6 commits, changing the client and the server.
+
 ## [0.1.3](https://github.com/Meridian59-crossplatform/Meridian59-crossplatform/releases/tag/v0.1.3) - 2026-12-21
 
 ### Upstream
