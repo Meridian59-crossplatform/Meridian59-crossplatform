@@ -46,7 +46,8 @@ private:
    std::string text_;
 };
 
-// The user's language (LANGID, from LANG): resources' and the locale's.
+// The user's language (LANGID, from LANG): the locale's, and resources' unless the
+// thread has its own (SetThreadUILanguage).
 WORD UserLanguage();
 
 }  // namespace w32
