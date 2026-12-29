@@ -68,6 +68,9 @@ std::vector<std::pair<const BYTE *, const BYTE *>> &Pending()
 
 HMODULE main_module = nullptr;
 
+// The thread's language for resources (SetThreadUILanguage); 0 is the user's.
+thread_local WORD thread_language = 0;
+
 ResId ReadId(const BYTE *&p)
 {
    ResId id;
@@ -123,7 +126,7 @@ void Index(Module *m)
 
 const Resource *Pick(const std::vector<Resource> &list)
 {
-   WORD want = UserLanguage();
+   WORD want = thread_language ? thread_language : UserLanguage();
    for (const Resource &r : list)
       if (r.language == want)
          return &r;
@@ -506,4 +509,10 @@ DWORD WINAPI SizeofResource(HMODULE, HRSRC resource)
 BOOL WINAPI FreeResource(HGLOBAL)
 {
    return FALSE;
+}
+
+LANGID WINAPI SetThreadUILanguage(LANGID language)
+{
+   thread_language = language;
+   return language ? language : UserLanguage();
 }
